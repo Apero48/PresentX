@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { supabaseClient } from "@/api/supabaseClient";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "../utils";
-import { format } from "date-fns";
+import { eachDayOfInterval, format, isBefore, isValid, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import {
     Table,
@@ -140,11 +140,43 @@ export default function EmployeeDetails() {
         return true;
     });
 
+    const calendarAttendances = useMemo(() => {
+        if (!startDate) return filteredAttendances;
+
+        const effectiveEndDate = endDate || format(new Date(), 'yyyy-MM-dd');
+        const parsedStart = parseISO(startDate);
+        const parsedEnd = parseISO(effectiveEndDate);
+        if (!isValid(parsedStart) || !isValid(parsedEnd) || startDate > effectiveEndDate) return filteredAttendances;
+
+        const attendanceByDate = new Map(allAttendances.map(attendance => [attendance.date, attendance]));
+        const todayString = format(new Date(), 'yyyy-MM-dd');
+
+        return eachDayOfInterval({ start: parsedStart, end: parsedEnd }).map(date => {
+            const dateString = format(date, 'yyyy-MM-dd');
+            const attendance = attendanceByDate.get(dateString);
+            return attendance || {
+                id: `calendar-${employeeId}-${dateString}`,
+                date: dateString,
+                check_in: null,
+                check_out: null,
+                lunch_start: null,
+                lunch_end: null,
+                interventions: [],
+                hours_worked: null,
+                status: isBefore(parseISO(dateString), parseISO(todayString)) ? 'absent' : 'pending',
+                isSynthetic: true
+            };
+        }).sort((a, b) => b.date.localeCompare(a.date));
+    }, [allAttendances, employeeId, endDate, filteredAttendances, startDate]);
+
+    const periodAttendances = startDate ? calendarAttendances : filteredAttendances;
+
     const getStatusBadge = (status) => {
         const variants = {
             present: { className: "bg-green-100 text-green-800 border-green-200", label: "Présent" },
             late: { className: "bg-orange-100 text-orange-800 border-orange-200", label: "Retard" },
             absent: { className: "bg-red-100 text-red-800 border-red-200", label: "Absent" },
+            pending: { className: "bg-slate-100 text-slate-600 border-slate-200", label: "En attente" },
             partial: { className: "bg-blue-100 text-blue-800 border-blue-200", label: "Partiel" }
         };
         return variants[status] || variants.present;
@@ -153,6 +185,16 @@ export default function EmployeeDetails() {
     const exportToPDF = () => {
         const printContent = document.getElementById('attendance-table');
         const printWindow = window.open('', '', 'height=600,width=800');
+        if (!printWindow || !printContent) return;
+
+        const summaryRows = periodAttendances.filter(att => att.status !== 'pending');
+        const summaryPresent = summaryRows.filter(att => att.status === 'present').length;
+        const summaryLate = summaryRows.filter(att => att.status === 'late').length;
+        const summaryAbsent = summaryRows.filter(att => att.status === 'absent').length;
+        const summaryWorkedDays = summaryPresent + summaryLate;
+        const summaryRate = summaryWorkedDays + summaryAbsent > 0
+            ? Math.round((summaryWorkedDays / (summaryWorkedDays + summaryAbsent)) * 100)
+            : 0;
 
         printWindow.document.write(`
       <html>
@@ -169,6 +211,18 @@ export default function EmployeeDetails() {
             .present { color: #059669; }
             .late { color: #d97706; }
             .absent { color: #dc2626; }
+            .pending { color: #64748b; }
+            .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 20px 0; }
+            .summary-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; text-align: center; }
+            .summary-card strong { display: block; font-size: 24px; margin-top: 4px; }
+            .summary-label { color: #6b7280; font-size: 12px; }
+            .bg-red-50 { background-color: #fef2f2 !important; }
+            .bg-orange-50 { background-color: #fff7ed !important; }
+            .bg-green-50 { background-color: #f0fdf4 !important; }
+            .bg-slate-50 { background-color: #f8fafc !important; }
+            .bg-red-100 { background-color: #fee2e2 !important; }
+            .bg-orange-100 { background-color: #ffedd5 !important; }
+            .bg-slate-100 { background-color: #f1f5f9 !important; }
             @media print {
               button { display: none; }
             }
@@ -184,6 +238,12 @@ export default function EmployeeDetails() {
               ${startDate ? `<p><strong>Période:</strong> ${format(new Date(startDate), 'dd/MM/yyyy', { locale: fr })} - ${endDate ? format(new Date(endDate), 'dd/MM/yyyy', { locale: fr }) : 'Aujourd\'hui'}</p>` : ''}
             </div>
           </div>
+          <div class="summary">
+            <div class="summary-card"><span class="summary-label">Présences</span><strong class="present">${summaryPresent}</strong></div>
+            <div class="summary-card"><span class="summary-label">Retards</span><strong class="late">${summaryLate}</strong></div>
+            <div class="summary-card"><span class="summary-label">Absences</span><strong class="absent">${summaryAbsent}</strong></div>
+            <div class="summary-card"><span class="summary-label">Taux de présence</span><strong>${summaryRate}%</strong></div>
+          </div>
           ${printContent.innerHTML}
           <script>
             window.onload = function() { window.print(); window.close(); }
@@ -195,9 +255,10 @@ export default function EmployeeDetails() {
         printWindow.document.close();
     };
 
-    const totalHours = filteredAttendances.reduce((sum, att) => sum + (att.hours_worked || 0), 0);
-    const presentCount = filteredAttendances.filter(a => a.status === 'present').length;
-    const lateCount = filteredAttendances.filter(a => a.status === 'late').length;
+    const totalHours = periodAttendances.reduce((sum, att) => sum + (Number(att.hours_worked) || 0), 0);
+    const presentCount = periodAttendances.filter(a => a.status === 'present').length;
+    const lateCount = periodAttendances.filter(a => a.status === 'late').length;
+    const absentCount = periodAttendances.filter(a => a.status === 'absent').length;
 
     if (!employee) {
         return (
@@ -284,7 +345,7 @@ export default function EmployeeDetails() {
                     </CardContent>
                 </Card>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                     <Card className="border-0 shadow-lg">
                         <CardContent className="p-6">
                             <div className="text-center">
@@ -298,6 +359,14 @@ export default function EmployeeDetails() {
                             <div className="text-center">
                                 <p className="text-sm text-gray-500 mb-1">Retards</p>
                                 <p className="text-4xl font-bold text-orange-600">{lateCount}</p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                    <Card className="border-0 shadow-lg">
+                        <CardContent className="p-6">
+                            <div className="text-center">
+                                <p className="text-sm text-gray-500 mb-1">Absences</p>
+                                <p className="text-4xl font-bold text-red-600">{absentCount}</p>
                             </div>
                         </CardContent>
                     </Card>
@@ -355,14 +424,14 @@ export default function EmployeeDetails() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {filteredAttendances.map((attendance) => {
+                                    {periodAttendances.map((attendance) => {
                                         const statusInfo = getStatusBadge(attendance.status);
                                         return (
-                                            <TableRow key={attendance.id}>
+                                            <TableRow key={attendance.id} className={attendance.status === 'late' ? 'bg-orange-50' : attendance.status === 'absent' ? 'bg-red-50' : attendance.status === 'pending' ? 'bg-slate-50' : 'bg-green-50/30'}>
                                                 <TableCell className="font-medium">
                                                     {format(new Date(attendance.date), 'dd MMMM yyyy', { locale: fr })}
                                                 </TableCell>
-                                                <TableCell>{attendance.check_in}</TableCell>
+                                                <TableCell className={attendance.status === 'late' ? 'font-bold text-orange-700' : ''}>{attendance.check_in || '—'}</TableCell>
                                                 <TableCell>{attendance.check_out || '-'}</TableCell>
                                                 <TableCell className="whitespace-nowrap">
                                                     {attendance.lunch_start ? (
@@ -400,7 +469,7 @@ export default function EmployeeDetails() {
                                     })}
                                 </TableBody>
                             </Table>
-                            {filteredAttendances.length === 0 && (
+                            {periodAttendances.length === 0 && (
                                 <div className="text-center py-12 text-gray-400">
                                     Aucun enregistrement pour cette période
                                 </div>
