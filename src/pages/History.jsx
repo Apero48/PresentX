@@ -81,7 +81,7 @@ export default function History() {
                     isSynthetic: !attendance
                 };
             });
-        }).sort((a, b) => `${b.date}-${a.employee_name}`.localeCompare(`${a.date}-${b.employee_name}`));
+        }).sort((a, b) => `${a.date}-${a.employee_name}`.localeCompare(`${b.date}-${b.employee_name}`));
     }, [attendances, employees, startDate, endDate]);
 
     const filteredAttendances = dailyRows.filter((attendance) =>

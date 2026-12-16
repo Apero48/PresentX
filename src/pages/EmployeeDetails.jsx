@@ -166,7 +166,7 @@ export default function EmployeeDetails() {
                 status: isBefore(parseISO(dateString), parseISO(todayString)) ? 'absent' : 'pending',
                 isSynthetic: true
             };
-        }).sort((a, b) => b.date.localeCompare(a.date));
+        }).sort((a, b) => a.date.localeCompare(b.date));
     }, [allAttendances, employeeId, endDate, filteredAttendances, startDate]);
 
     const periodAttendances = startDate ? calendarAttendances : filteredAttendances;
