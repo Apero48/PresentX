@@ -169,7 +169,8 @@ export default function EmployeeDetails() {
         }).sort((a, b) => a.date.localeCompare(b.date));
     }, [allAttendances, employeeId, endDate, filteredAttendances, startDate]);
 
-    const periodAttendances = startDate ? calendarAttendances : filteredAttendances;
+    const periodAttendances = [...(startDate ? calendarAttendances : filteredAttendances)]
+        .sort((a, b) => a.date.localeCompare(b.date));
 
     const getStatusBadge = (status) => {
         const variants = {
