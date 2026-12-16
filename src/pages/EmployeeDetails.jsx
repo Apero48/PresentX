@@ -202,6 +202,7 @@ export default function EmployeeDetails() {
           <title>Historique - ${employee?.full_name}</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 20px; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
             h1 { color: #1f2937; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
             .header { margin-bottom: 30px; }
             .info { margin-bottom: 20px; color: #6b7280; }
@@ -220,9 +221,16 @@ export default function EmployeeDetails() {
             .bg-orange-50 { background-color: #fff7ed !important; }
             .bg-green-50 { background-color: #f0fdf4 !important; }
             .bg-slate-50 { background-color: #f8fafc !important; }
+            [class*="bg-red-50"] { background-color: #fef2f2 !important; }
+            [class*="bg-orange-50"] { background-color: #fff7ed !important; }
+            [class*="bg-green-50"] { background-color: #f0fdf4 !important; }
+            [class*="bg-slate-50"] { background-color: #f8fafc !important; }
             .bg-red-100 { background-color: #fee2e2 !important; }
             .bg-orange-100 { background-color: #ffedd5 !important; }
             .bg-slate-100 { background-color: #f1f5f9 !important; }
+            [class*="bg-red-100"] { background-color: #fee2e2 !important; color: #991b1b !important; }
+            [class*="bg-orange-100"] { background-color: #ffedd5 !important; color: #9a3412 !important; }
+            [class*="bg-slate-100"] { background-color: #f1f5f9 !important; color: #475569 !important; }
             @media print {
               button { display: none; }
             }
