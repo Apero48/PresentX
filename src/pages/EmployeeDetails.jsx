@@ -161,7 +161,9 @@ export default function EmployeeDetails() {
         const attendanceByDate = new Map(allAttendances.map(attendance => [attendance.date, attendance]));
         const todayString = format(new Date(), 'yyyy-MM-dd');
 
-        return eachDayOfInterval({ start: parsedStart, end: parsedEnd }).map(date => {
+        return eachDayOfInterval({ start: parsedStart, end: parsedEnd })
+        .filter(date => date.getDay() !== 0)
+        .map(date => {
             const dateString = format(date, 'yyyy-MM-dd');
             const attendance = attendanceByDate.get(dateString);
             return attendance || {

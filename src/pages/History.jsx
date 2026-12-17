@@ -57,7 +57,8 @@ export default function History() {
         const parsedEnd = parseISO(endDate);
         if (!isValid(parsedStart) || !isValid(parsedEnd)) return [];
 
-        const dates = eachDayOfInterval({ start: parsedStart, end: parsedEnd });
+        const dates = eachDayOfInterval({ start: parsedStart, end: parsedEnd })
+            .filter((date) => date.getDay() !== 0);
         const attendanceByEmployeeAndDate = new Map(
             attendances.map((attendance) => [`${attendance.employee_id}-${attendance.date}`, attendance])
         );
