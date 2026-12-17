@@ -96,8 +96,9 @@ Deno.serve(async (req) => {
         .select('id, full_name, start_time, is_active').eq('id', employeeId).maybeSingle();
       if (!employee || employee.is_active === false) return json({ error: 'Employee not found or inactive' }, 404);
 
-      const startMinutes = timeToMinutes(employee.start_time || '08:00');
-      const status = checkInMinutes > startMinutes + 15 ? 'late' : 'present';
+      // Règle MSA INTER : arrivée jusqu'à 08:10 comprise = présent ; après 08:10 = retard.
+      const lateThresholdMinutes = 8 * 60 + 10;
+      const status = checkInMinutes > lateThresholdMinutes ? 'late' : 'present';
       const { data, error } = await adminClient.from('attendances').insert({
         employee_id: employeeId,
         employee_name: employee.full_name,

@@ -43,6 +43,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import QRCode from 'qrcode';
 
+const getEffectiveAttendanceStatus = (attendance) => {
+    if (!attendance || attendance.status === 'absent' || attendance.status === 'pending') return attendance?.status;
+    const checkIn = String(attendance.check_in || '').slice(0, 5);
+    const [hours, minutes] = checkIn.split(':').map(Number);
+    if (Number.isFinite(hours) && Number.isFinite(minutes) && (hours * 60 + minutes) > (8 * 60 + 10)) {
+        return 'late';
+    }
+    return attendance.status || 'present';
+};
+
 export default function EmployeeDetails() {
     const [employeeId, setEmployeeId] = useState(null);
     const [startDate, setStartDate] = useState('');
@@ -170,9 +180,10 @@ export default function EmployeeDetails() {
     }, [allAttendances, employeeId, endDate, filteredAttendances, startDate]);
 
     const periodAttendances = [...(startDate ? calendarAttendances : filteredAttendances)]
+        .map(attendance => ({ ...attendance, status: getEffectiveAttendanceStatus(attendance) }))
         .sort((a, b) => a.date.localeCompare(b.date));
 
-    const getStatusBadge = (status) => {
+const getStatusBadge = (status) => {
         const variants = {
             present: { className: "bg-green-100 text-green-800 border-green-200", label: "Présent" },
             late: { className: "bg-orange-100 text-orange-800 border-orange-200", label: "Retard" },
